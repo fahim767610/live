@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPTV Player (Fahim)</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://vjs.zencdn.net">
+
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link href="https://vjs.zencdn.net/8.10.0/video-js.css" rel="stylesheet">
+    
+    <style>
+        body,html{margin:0;padding:0;width:100%;height:100%;background-color:#050505;overflow:hidden;font-family:'Hind Siliguri','Inter',sans-serif;color:#fff}
+        
+        #vjs-wrapper, #fluid-wrapper { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        #fluid-wrapper { display: none; background: #000; z-index: 1; }
+        #vjs-wrapper { z-index: 2; }
+        
+        .fluid_video_wrapper { width: 100% !important; height: 100% !important; }
+        .video-js{width:100%!important;height:100%!important;background-color:transparent}
+        
+        /* Control Bar styling - Glassmorphic */
+        .video-js .vjs-control-bar, .fluid_controls_container {
+            background: rgba(255, 255, 255, 0.08) !important;
+            backdrop-filter: blur(25px) saturate(200%);
+            -webkit-backdrop-filter: blur(25px) saturate(200%);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 40px !important;
+            bottom: 30px !important;
+            left: 50% !important;
+            transform: translateX(-50%) !important;
+            width: calc(100% - 60px) !important;
+            max-width: 850px !important;
+            height: 60px !important; 
+            display: flex !important;
+            align-items: center !important;
+            padding: 0 15px !important;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.15);
+            transition: opacity .4s ease, transform .4s ease;
+        }
+        .fluid_controls_container { padding: 0 10px; display: block !important; }
+        
+        .video-js .vjs-button { width: 46px !important; height: 46px !important; display: flex !important; align-items: center !important; justify-content: center !important; border-radius: 50% !important; margin: 0 4px !important; transition: all .2s ease; background: 0 0 !important; }
+        .video-js .vjs-button:hover { background: rgba(255, 255, 255, 0.15) !important; }
+        .video-js .vjs-icon-placeholder:before { font-size: 1.8em !important; line-height: 1 !important; display: flex; align-items: center; justify-content: center; }
+        
+        .video-js .vjs-volume-panel { display: flex !important; align-items: center !important; width: auto !important; }
+        .video-js .vjs-volume-panel .vjs-volume-control { display: flex !important; align-items: center !important; height: 100% !important; }
+        .video-js .vjs-volume-level { background-color: #fff !important; }
+        
+        .video-js .vjs-picture-in-picture-control { display: flex !important; }
+        .video-js .vjs-subs-caps-button { display: flex !important; }
+        
+        /* HIDDEN BUTTONS */
+        .video-js .vjs-live-control, .video-js .vjs-live-display, .video-js .vjs-remaining-time, .video-js .vjs-time-divider,
+        .video-js .vjs-playback-rate, .video-js .vjs-audio-button, .video-js .vjs-chapters-button, .video-js .vjs-descriptions-button { 
+            display: none !important; 
+        }
+        
+        .video-js .vjs-progress-control { display: flex !important; flex: auto; align-items: center; margin: 0 10px; }
+        .video-js .vjs-progress-holder { height: 6px; border-radius: 4px; background: rgba(255,255,255,0.2); }
+        .video-js .vjs-play-progress { background-color: rgba(255,255,255,0.9); border-radius: 4px; }
+        .video-js .vjs-play-progress:before { font-size: 14px; top: -4px; color: #fff; text-shadow: 0 0 5px rgba(255,255,255,0.5); }
+        .video-js .vjs-load-progress { background: rgba(255,255,255,0.1) !important; border-radius: 4px; }
+        .video-js .vjs-load-progress div { background: rgba(255,255,255,0.15) !important; border-radius: 4px; }
+
+        /* --- CLOCK COMPONENT STYLING --- */
+        .vjs-custom-clock {
+            display: flex !important;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Courier New', Courier, monospace;
+            color: #00ffaa; 
+            background: rgba(0, 20, 10, 0.7); 
+            border: 1px solid #005533; 
+            border-radius: 20px;
+            padding: 0 16px;
+            margin: 0 8px;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 1.5px;
+            white-space: nowrap;
+            height: 36px;
+            box-shadow: inset 0 0 8px rgba(0,255,170,0.1);
+        }
+
+        /* --- QUALITY COMPONENT STYLING (SETTINGS ICON) --- */
+        .vjs-custom-quality-selector { display: flex !important; }
+        
+        .video-js .vjs-custom-quality-selector .vjs-icon-placeholder::before {
+            content: "";
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%23FFFFFF"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.06-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.73,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.06,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.43-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.49-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg>');
+            background-repeat: no-repeat;
+            background-position: center;
+            background-size: 26px; 
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .video-js .vjs-custom-quality-selector .vjs-menu { z-index: 10000; bottom: 15px; margin-bottom: 10px; }
+        .video-js .vjs-custom-quality-selector .vjs-menu-content { 
+            background: rgba(15, 15, 15, 0.9) !important; 
+            backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 12px !important; padding: 6px !important;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            width: 100px;
+        }
+        .video-js .vjs-custom-quality-selector .vjs-menu-item { 
+            border-radius: 8px; margin: 2px 0; transition: 0.2s; font-family: 'Inter', sans-serif; 
+            font-weight: 600; text-transform: uppercase; font-size: 13px; text-align: center;
+        }
+        .video-js .vjs-custom-quality-selector .vjs-menu-item:hover, 
+        .video-js .vjs-custom-quality-selector .vjs-menu-item:focus { background: rgba(255,255,255,0.15) !important; }
+        
+        .video-js .vjs-custom-quality-selector .vjs-menu-item.vjs-selected { background: rgba(255, 255, 255, 0.25) !important; color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+
+        #unmuteOverlay {
+            position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%;
+            background: transparent; border: 0; cursor: pointer; color: #fff;
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'Hind Siliguri', sans-serif;
+        }
+        #unmuteOverlay span { background: rgba(0,0,0,0.75); padding: 12px 22px; border-radius: 30px; font-size: 16px; font-weight: 600; }
+
+        .server-toggle-btn {
+            position: absolute; top: 20px; right: 20px; z-index: 10000;
+            background: rgba(255, 255, 255, 0.08); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px);
+            border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 50%;
+            width: 45px; height: 45px; display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: all 0.3s ease; color: #fff; box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+        .server-toggle-btn:hover { background: rgba(255, 255, 255, 0.2); transform: scale(1.05); }
+
+        .server-box {
+            position: absolute; right: 20px; top: 80px; z-index: 9999; 
+            display: flex; gap: 12px; flex-direction: column; align-items: stretch;
+            background: rgba(255, 255, 255, 0.05); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            padding: 20px 15px; border-radius: 20px; 
+            border: 1px solid rgba(255,255,255,0.15); box-shadow: 0 10px 30px rgba(0,0,0,.3);
+            max-height: calc(100vh - 180px); overflow-y: auto; overflow-x: hidden; width: 130px;
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            opacity: 1; visibility: visible;
+        }
+        .server-box.hidden { transform: translateX(150%); opacity: 0; visibility: hidden; }
+        
+        .server-box::-webkit-scrollbar { width: 4px; }
+        .server-box::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); border-radius: 10px; }
+        .server-box::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 10px; }
+        
+        body.is-idle .server-toggle-btn,
+        body.is-idle .server-box {
+            opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+
+        :fullscreen .server-box, :-webkit-full-screen .server-box, 
+        :fullscreen .server-toggle-btn, :-webkit-full-screen .server-toggle-btn { display: none !important; }
+
+        .server-btn{background:0 0;color:#ccc;padding:10px 8px;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer;transition:all .3s;border:none;position:relative;width:100%;text-align:center;}
+        .server-btn:hover{background:rgba(255,255,255,.1);color:#fff}
+        .server-btn.active{background:rgba(255,255,255,0.2);color:#fff;box-shadow:0 4px 15px rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.4); font-weight:700}
+        
+        .badge-hd::after { content: 'HD'; position: absolute; top: -6px; right: -4px; background: #00d2ff; color: #000; font-size: 9px; font-weight: 800; padding: 2px 5px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.5); }
+        .badge-4k::after { content: '4K'; position: absolute; top: -6px; right: -4px; background: #FFD700; color: #000; font-size: 9px; font-weight: 800; padding: 2px 5px; border-radius: 8px; box-shadow: 0 2px 5px rgba(255,215,0,0.5); }
+
+        @media (max-width:768px){
+            .video-js .vjs-control-bar, .fluid_controls_container {width:96%!important;bottom:15px!important;height:48px!important;padding:0 5px!important}
+            .video-js .vjs-button{width:32px!important;height:32px!important;margin:0 2px!important}
+            .video-js .vjs-icon-placeholder:before{font-size:1.4em!important;}
+            .video-js .vjs-custom-quality-selector .vjs-icon-placeholder::before { background-size: 20px;}
+            
+            .vjs-custom-clock { font-size: 11px; padding: 0 8px; margin: 0 4px; height: 28px; letter-spacing: 0.5px; }
+
+            .server-toggle-btn { top: 15px; right: 15px; width: 40px; height: 40px; }
+            .server-box { top: 70px; right: 15px; width: 110px; padding: 15px 10px; max-height: calc(100vh - 140px); }
+        }
+    </style>
+
+<link rel="icon" href="https://raw.githubusercontent.com/fahim767610/iptv/refs/heads/main/icon.png" type="image/png">
+
+<style>
+body,html{background:#101116;font-family:'Inter','Hind Siliguri',sans-serif}
+#side{position:absolute;left:0;top:0;bottom:0;width:332px;box-sizing:border-box;padding:16px;display:flex;flex-direction:column;gap:8px;z-index:20}
+#side h1{font-size:20px;margin:0 4px 4px}
+#side button,#search{font:inherit;font-size:14px;color:#eee;border:0;cursor:pointer}
+#groupBtn{display:flex;justify-content:space-between;align-items:center;height:44px;flex:none;padding:0 14px;border-radius:10px;background:#a78bfa;font-weight:700!important;color:#111!important}
+#groups{display:none;position:absolute;left:16px;right:16px;top:108px;background:#1d1f29;border:1px solid #444857;border-radius:10px;padding:6px;box-shadow:0 14px 30px #000a;z-index:5}
+#groups.open{display:block}
+#groups button{display:block;width:100%;text-align:left;height:44px;padding:0 13px;border-radius:9px;background:none}
+#groups button.on{background:#a78bfa;color:#111}
+#search{background:#191b22;border:1px solid #333745;border-radius:10px;padding:0 14px;height:38px;flex:none;cursor:text}
+#list{overflow-y:auto;flex:1;min-height:0}
+#list .server-btn{display:flex;align-items:center;gap:12px;text-align:left;padding:8px;margin-bottom:8px;border-radius:10px;border:0;box-shadow:none;background:none}
+#list .server-btn:hover,#list .server-btn.active{background:#262b38}
+#list .server-btn[hidden]{display:none}
+.logo{width:56px;height:40px;flex:none;border-radius:8px;background:#1b6e3a;display:flex;align-items:center;justify-content:center;overflow:hidden;font-weight:700}
+.logo img{width:100%;height:100%;object-fit:contain}
+#list b,#list small{display:block}
+#list small{font-size:12px;color:#aab;font-weight:400}
+#empty{color:#889;font-size:13px;text-align:center}
+#vjs-wrapper,#fluid-wrapper,#unmuteOverlay{position:absolute;left:332px;top:16px;width:calc(100% - 348px);height:calc(100% - 170px)}
+#vjs-wrapper,#fluid-wrapper{background:#000;border:1px solid #2a2d38;border-radius:12px;overflow:hidden;box-sizing:border-box}
+#unmuteOverlay{right:auto;bottom:auto}
+.video-js .vjs-control-bar{bottom:8px!important;width:calc(100% - 16px)!important;max-width:none!important;border:0;box-shadow:none;border-radius:10px!important;height:44px!important}
+#info{position:absolute;left:349px;right:33px;bottom:214px;z-index:4;pointer-events:none;transition:opacity .4s}
+#info h2{font-size:18px;margin:0 0 6px}
+#info p{font-size:14px;margin:0 0 8px;color:#ccd}
+#info i{display:block;height:4px;background:linear-gradient(90deg,#a78bfa 62%,#333 62%)}
+body.is-idle #info{opacity:0}
+#next{position:absolute;left:332px;top:calc(100% - 138px);font-size:14px;color:#aab}
+#next b{color:#fff}
+@media (max-width:768px){
+#vjs-wrapper,#fluid-wrapper,#unmuteOverlay{left:12px;top:12px;width:calc(100% - 24px);height:230px}
+#info{left:29px;right:29px;top:118px;bottom:auto}
+#next,#side h1,#groupBtn{display:none!important}
+#side{width:100%;top:254px;padding:0 12px}
+#groups,#groups.open{display:flex;position:static;flex:none;overflow-x:auto;gap:8px;background:none;border:0;padding:0;box-shadow:none;scrollbar-width:none}
+#groups button{width:auto;flex:none;border-radius:22px;padding:0 16px;background:#23252f}
+#search{height:44px}
+.video-js .vjs-control-bar{height:40px!important;bottom:4px!important}
+}
+</style>
+<style>
+.video-js .vjs-control-bar{background:rgba(29,31,41,.92)!important;border:1px solid #333745!important}
+.video-js .vjs-control-bar .vjs-button:hover,.video-js .vjs-control-bar .fit-btn:hover{background:#262b38!important;color:#a78bfa}
+.video-js .vjs-play-progress,.video-js .vjs-volume-level,.video-js .vjs-slider-bar{background-color:#a78bfa!important}
+.video-js .vjs-play-progress:before,.video-js .vjs-volume-level:before{color:#a78bfa}
+.video-js .vjs-custom-quality-selector .vjs-menu-content{background:#1d1f29!important;border-color:#444857}
+.video-js .vjs-custom-quality-selector .vjs-menu-item.vjs-selected{background:#a78bfa!important;color:#111;border:0}
+.video-js .vjs-custom-clock{font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums;letter-spacing:0;font-weight:600;color:#a78bfa;background:#191b22;border:1px solid #333745;border-radius:10px;box-shadow:none;height:32px;font-size:13px}
+.fit-btn{width:40px;height:40px;flex:none;border:0;border-radius:50%;background:none;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.fit-btn svg{width:22px;height:22px}
+body.fit .fit-btn:not(.bar-hide){background:#a78bfa!important;color:#111!important}
+body.fit #vjs-wrapper,body.fit #fluid-wrapper,body.fit #unmuteOverlay{left:var(--px);top:var(--py);width:var(--pw);height:var(--ph);border:0;border-radius:0}
+body.fit #side{width:var(--sw)}
+body.fit #next{display:none}
+body.fit #info{left:calc(var(--px) + 17px);right:calc(100% - var(--px) - var(--pw) + 17px);top:auto;bottom:calc(100% - var(--py) - var(--ph) + 60px)}
+body.fit .video-js video{object-fit:contain}
+@media (max-width:768px){
+body.fit #side{width:100%;top:calc(var(--ph) + 8px)}
+.fit-btn{width:32px;height:32px}
+}
+</style>
+<style>#info{display:none!important}</style>
+<style>
+@media (min-width:769px){#vjs-wrapper,#fluid-wrapper,#unmuteOverlay{height:calc(100% - 32px)}}
+.video-js.video-js .vjs-control-bar{left:0!important;bottom:0!important;transform:none!important;width:100%!important;max-width:none!important;height:52px!important;padding:0 10px!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:rgba(16,17,22,.6)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.video-js.video-js .vjs-progress-control{display:flex!important;position:absolute;left:0;top:-12px;width:100%;height:14px;margin:0;align-items:flex-end}
+.video-js.video-js .vjs-progress-holder{margin:0;height:4px;width:100%;border-radius:0}
+.video-js.video-js:not(.is-vod) .vjs-progress-control{pointer-events:none}
+.video-js.video-js:not(.is-vod) .vjs-play-progress{width:100%!important}
+.video-js:not(.is-vod) .vjs-play-progress:before,.video-js:not(.is-vod) .vjs-load-progress,.video-js:not(.is-vod) .vjs-mouse-display{display:none!important}
+.video-js .vjs-control-bar .vjs-custom-clock{margin:0 auto}
+.video-js.video-js .vjs-big-play-button{width:76px;height:76px;top:50%;left:50%;margin:-38px 0 0 -38px;border-radius:50%;border:0;background:#a78bfa;color:#111;line-height:76px}
+.video-js.video-js .vjs-big-play-button:hover{background:#bda8ff}
+.video-js .vjs-big-play-button .vjs-icon-placeholder:before{line-height:76px;font-size:44px}
+.video-js.vjs-has-started.vjs-paused:not(.vjs-waiting):not(.vjs-seeking) .vjs-big-play-button{display:block;opacity:1}
+.video-js .vjs-loading-spinner{border-color:rgba(167,139,250,.25)}
+.video-js .vjs-loading-spinner:before,.video-js .vjs-loading-spinner:after{border-top-color:#a78bfa!important}
+@media (max-width:768px){.video-js.video-js .vjs-control-bar{height:42px!important;padding:0 2px!important}}
+</style>
+<style>
+.video-js.video-js .vjs-play-control .vjs-icon-placeholder:before{content:""!important;display:block;width:22px;height:22px;background:currentColor!important;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7%204v16l13-8z%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M7%204v16l13-8z%27/%3E%3C/svg%3E") center/contain no-repeat}
+.video-js.video-js .vjs-play-control.vjs-playing .vjs-icon-placeholder:before{content:""!important;display:block;width:22px;height:22px;background:currentColor!important;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%276%27%20y%3D%275%27%20width%3D%274%27%20height%3D%2714%27%20rx%3D%271%27/%3E%3Crect%20x%3D%2714%27%20y%3D%275%27%20width%3D%274%27%20height%3D%2714%27%20rx%3D%271%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%276%27%20y%3D%275%27%20width%3D%274%27%20height%3D%2714%27%20rx%3D%271%27/%3E%3Crect%20x%3D%2714%27%20y%3D%275%27%20width%3D%274%27%20height%3D%2714%27%20rx%3D%271%27/%3E%3C/svg%3E") center/contain no-repeat}
+.video-js.video-js .vjs-mute-control .vjs-icon-placeholder:before{content:""!important;display:block;width:22px;height:22px;background:currentColor!important;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%2015H4V9h2l5-4v14z%27/%3E%3Cpath%20d%3D%27M15%208a5%205%200%200%201%200%208M17.7%205a9%209%200%200%201%200%2014%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%2015H4V9h2l5-4v14z%27/%3E%3Cpath%20d%3D%27M15%208a5%205%200%200%201%200%208M17.7%205a9%209%200%200%201%200%2014%27/%3E%3C/svg%3E") center/contain no-repeat}
+.video-js.video-js .vjs-mute-control.vjs-vol-0 .vjs-icon-placeholder:before{content:""!important;display:block;width:22px;height:22px;background:currentColor!important;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%2015H4V9h2l5-4v14z%27/%3E%3Cpath%20d%3D%27M16%2010l4%204M20%2010l-4%204%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%2015H4V9h2l5-4v14z%27/%3E%3Cpath%20d%3D%27M16%2010l4%204M20%2010l-4%204%27/%3E%3C/svg%3E") center/contain no-repeat}
+.video-js.video-js .vjs-custom-quality-selector .vjs-menu-button .vjs-icon-placeholder:before{content:""!important;display:block;width:22px;height:22px;background:currentColor!important;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%273%27/%3E%3Cpath%20d%3D%27M10.3%203h3.4l.5%202.4%201.5.9%202.4-.8%201.7%203-1.9%201.6v1.8l1.9%201.6-1.7%203-2.4-.8-1.5.9-.5%202.4h-3.4l-.5-2.4-1.5-.9-2.4.8-1.7-3%201.9-1.6v-1.8L4.2%208.5l1.7-3%202.4.8%201.5-.9z%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%273%27/%3E%3Cpath%20d%3D%27M10.3%203h3.4l.5%202.4%201.5.9%202.4-.8%201.7%203-1.9%201.6v1.8l1.9%201.6-1.7%203-2.4-.8-1.5.9-.5%202.4h-3.4l-.5-2.4-1.5-.9-2.4.8-1.7-3%201.9-1.6v-1.8L4.2%208.5l1.7-3%202.4.8%201.5-.9z%27/%3E%3C/svg%3E") center/contain no-repeat}
+.video-js.video-js .vjs-picture-in-picture-control .vjs-icon-placeholder:before{content:""!important;display:block;width:22px;height:22px;background:currentColor!important;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M11%2019H5a2%202%200%200%201-2-2V7a2%202%200%200%201%202-2h14a2%202%200%200%201%202%202v4%27/%3E%3Crect%20x%3D%2714%27%20y%3D%2714%27%20width%3D%277%27%20height%3D%275%27%20rx%3D%271%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M11%2019H5a2%202%200%200%201-2-2V7a2%202%200%200%201%202-2h14a2%202%200%200%201%202%202v4%27/%3E%3Crect%20x%3D%2714%27%20y%3D%2714%27%20width%3D%277%27%20height%3D%275%27%20rx%3D%271%27/%3E%3C/svg%3E") center/contain no-repeat}
+.video-js.video-js .vjs-fullscreen-control .vjs-icon-placeholder:before{content:""!important;display:block;width:22px;height:22px;background:currentColor!important;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%208V6a2%202%200%200%201%202-2h2M16%204h2a2%202%200%200%201%202%202v2M20%2016v2a2%202%200%200%201-2%202h-2M8%2020H6a2%202%200%200%201-2-2v-2%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M4%208V6a2%202%200%200%201%202-2h2M16%204h2a2%202%200%200%201%202%202v2M20%2016v2a2%202%200%200%201-2%202h-2M8%2020H6a2%202%200%200%201-2-2v-2%27/%3E%3C/svg%3E") center/contain no-repeat}
+.video-js.video-js .vjs-control-bar .vjs-icon-placeholder{display:flex;align-items:center;justify-content:center;width:100%;height:100%}
+.video-js.video-js .vjs-play-control{color:#a78bfa}
+.video-js.video-js .vjs-control-bar{height:42px!important;transition:opacity .3s,transform .3s}
+.video-js.video-js.vjs-user-inactive.vjs-playing .vjs-control-bar{transition:opacity .3s,visibility .3s}
+.video-js.video-js .vjs-control-bar .vjs-button{width:34px!important;height:34px!important}
+.video-js .vjs-control-bar .vjs-custom-clock{height:28px}
+@media (min-width:769px){
+.video-js.video-js .vjs-volume-panel .vjs-volume-control{width:60px!important;opacity:1!important;visibility:visible;margin:0 6px}
+.video-js .vjs-volume-bar{width:50px;margin:0 5px}
+.video-js:not(.is-vod) .vjs-volume-panel:after{content:"\25CF  Live";white-space:pre;font-size:12px;margin-left:8px;color:#fff}
+body:not(.nobar) .video-js:not(.vjs-fullscreen) .vjs-tech,body:not(.nobar) .video-js:not(.vjs-fullscreen) .vjs-poster{height:calc(100% - 46px)}
+body:not(.nobar) .video-js:not(.vjs-fullscreen) .vjs-big-play-button{top:calc(50% - 23px)}
+body:not(.nobar) .video-js.video-js:not(.vjs-fullscreen) .vjs-control-bar{opacity:1!important;visibility:visible!important;background:#14151b!important;display:flex!important}
+body:not(.nobar) .video-js.video-js:not(.vjs-fullscreen) .vjs-progress-control{top:-4px;height:4px}
+}
+body.nobar .video-js.video-js .vjs-control-bar{transform:translateY(130%)!important;opacity:0!important;visibility:hidden!important;pointer-events:none}
+#barShow{display:none;position:absolute;bottom:0;left:50%;transform:translateX(-50%);z-index:5;width:64px;height:20px;border:0;border-radius:10px 10px 0 0;background:rgba(16,17,22,.6);color:#a78bfa;cursor:pointer;padding:0;line-height:20px}
+body.nobar #barShow{display:block}
+body.nobar .vjs-user-inactive.vjs-playing #barShow{opacity:0}
+.video-js .vjs-control-bar{touch-action:none}
+</style>
+<style>
+.video-js.video-js.video-js .vjs-control-bar>*{align-self:center!important;margin-top:0!important;margin-bottom:0!important;top:auto}
+.video-js.video-js.video-js .vjs-control-bar>.vjs-progress-control{align-self:flex-start!important;top:-4px!important}
+.video-js.video-js.video-js .vjs-control-bar .vjs-button,.video-js.video-js.video-js .vjs-control-bar .vjs-menu-button,.video-js.video-js.video-js .vjs-control-bar .fit-btn{position:relative!important;width:34px!important;height:34px!important;padding:0!important;flex:none}
+.video-js.video-js.video-js .vjs-control-bar .vjs-menu-button .vjs-menu-button{margin:0!important}
+.video-js.video-js.video-js .vjs-control-bar .vjs-volume-panel{height:34px!important}
+.video-js.video-js.video-js .vjs-control-bar .vjs-volume-panel:after{line-height:34px}
+.video-js.video-js.video-js .vjs-control-bar .vjs-volume-control{height:34px!important}
+.video-js.video-js.video-js .vjs-control-bar button .vjs-icon-placeholder{position:absolute!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important}
+.video-js.video-js.video-js .vjs-control-bar button .vjs-icon-placeholder:before,.video-js.video-js.video-js .vjs-control-bar .bar-hide:before{position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;margin:0!important;width:22px!important;height:22px!important}
+.video-js.video-js.video-js .vjs-control-bar .vjs-subs-caps-button .vjs-icon-placeholder:before{content:""!important;background:currentColor!important;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%273%27%20y%3D%275%27%20width%3D%2718%27%20height%3D%2714%27%20rx%3D%272%27/%3E%3Cpath%20d%3D%27M10%2010a2%202%200%201%200%200%204M17%2010a2%202%200%201%200%200%204%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Crect%20x%3D%273%27%20y%3D%275%27%20width%3D%2718%27%20height%3D%2714%27%20rx%3D%272%27/%3E%3Cpath%20d%3D%27M10%2010a2%202%200%201%200%200%204M17%2010a2%202%200%201%200%200%204%27/%3E%3C/svg%3E") center/contain no-repeat}
+.video-js.video-js.video-js .vjs-control-bar .bar-hide{font-size:0}
+.video-js.video-js.video-js .vjs-control-bar .bar-hide:before{content:"";background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%209l6%206%206-6%27/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M6%209l6%206%206-6%27/%3E%3C/svg%3E") center/contain no-repeat}
+</style>
+<style>.video-js.video-js.video-js .vjs-control-bar button.vjs-custom-quality-selector .vjs-icon-placeholder::before{content:""!important;background:currentColor!important;-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linejoin%3D%27round%27%3E%3Cpolygon%20points%3D%2718.8%2C10.3%2021.4%2C10.7%2021.4%2C13.3%2018.8%2C13.7%2018.0%2C15.6%2019.6%2C17.7%2017.7%2C19.6%2015.6%2C18.0%2013.7%2C18.8%2013.3%2C21.4%2010.7%2C21.4%2010.3%2C18.8%208.4%2C18.0%206.3%2C19.6%204.4%2C17.7%206.0%2C15.6%205.2%2C13.7%202.6%2C13.3%202.6%2C10.7%205.2%2C10.3%206.0%2C8.4%204.4%2C6.3%206.3%2C4.4%208.4%2C6.0%2010.3%2C5.2%2010.7%2C2.6%2013.3%2C2.6%2013.7%2C5.2%2015.6%2C6.0%2017.7%2C4.4%2019.6%2C6.3%2018.0%2C8.4%27/%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%272.8%27/%3E%3C/svg%3E") center/contain no-repeat!important;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linejoin%3D%27round%27%3E%3Cpolygon%20points%3D%2718.8%2C10.3%2021.4%2C10.7%2021.4%2C13.3%2018.8%2C13.7%2018.0%2C15.6%2019.6%2C17.7%2017.7%2C19.6%2015.6%2C18.0%2013.7%2C18.8%2013.3%2C21.4%2010.7%2C21.4%2010.3%2C18.8%208.4%2C18.0%206.3%2C19.6%204.4%2C17.7%206.0%2C15.6%205.2%2C13.7%202.6%2C13.3%202.6%2C10.7%205.2%2C10.3%206.0%2C8.4%204.4%2C6.3%206.3%2C4.4%208.4%2C6.0%2010.3%2C5.2%2010.7%2C2.6%2013.3%2C2.6%2013.7%2C5.2%2015.6%2C6.0%2017.7%2C4.4%2019.6%2C6.3%2018.0%2C8.4%27/%3E%3Ccircle%20cx%3D%2712%27%20cy%3D%2712%27%20r%3D%272.8%27/%3E%3C/svg%3E") center/contain no-repeat!important}</style>
+<style>
+#side h1{display:flex;align-items:center;gap:10px}
+#side h1 img{width:32px;height:32px;object-fit:contain}
+.video-js.video-js.video-js .vjs-control-bar .vjs-custom-clock{margin-left:auto!important;margin-right:8px!important}
+@media (max-width:768px){#side h1{display:none}}
+</style>
+<style>
+.video-js.video-js.video-js.vjs-fullscreen .vjs-control-bar .vjs-fullscreen-control .vjs-icon-placeholder:before{-webkit-mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M9%204v3a2%202%200%200%201-2%202H4M15%204v3a2%202%200%200%200%202%202h3M20%2015h-3a2%202%200%200%200-2%202v3M4%2015h3a2%202%200%200%201%202%202v3%27/%3E%3C/svg%3E") center/contain no-repeat!important;mask:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2024%2024%27%20fill%3D%27none%27%20stroke%3D%27black%27%20stroke-width%3D%272%27%20stroke-linecap%3D%27round%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M9%204v3a2%202%200%200%201-2%202H4M15%204v3a2%202%200%200%200%202%202h3M20%2015h-3a2%202%200%200%200-2%202v3M4%2015h3a2%202%200%200%201%202%202v3%27/%3E%3C/svg%3E") center/contain no-repeat!important}
+.video-js.video-js .vjs-volume-panel:after{color:#ff4d5e!important;font-weight:700}
+</style>
+</head>
+<body>
+
+<aside id="side">
+<h1><img src="https://raw.githubusercontent.com/fahim767610/iptv/refs/heads/main/icon.png" alt="" onerror="this.remove()">IPTV Player</h1>
+<button type="button" id="groupBtn" aria-expanded="false"><span id="groupName">All</span><span id="arrow">▼</span></button>
+<div id="groups"><button type="button" data-g="All" class=on>All</button><button type="button" data-g="Favorites">Favorites</button><button type="button" data-g="News">News</button><button type="button" data-g="Sports">Sports</button><button type="button" data-g="Movies">Movies</button><button type="button" data-g="Kids">Kids</button><button type="button" data-g="Music">Music</button></div>
+<input id="search" type="search" placeholder="Search channels" aria-label="Search channels">
+<div id="list">
+<button id="btn-0" class="server-btn active" data-group="Sports" onclick="changeServer('https://prod-linear-media.toffeelive.com/cdn/live/somoy_tv/playlist.m3u8?edge-cache-token=Expires=1798810221~Starts=1798806621~URLPrefix=aHR0cHM6Ly9wcm9kLWxpbmVhci1tZWRpYS50b2ZmZWVsaXZlLmNvbQ~Data=eyJzdWJzY3JpYmVyX2lkIjoiOTRiZTQyZjktMWQ3Mi00ZDQwLWJhNzgtNmRmOTdlOGVhM2QzIn0~Signature=wuVRZsQUTmHO-JIyNhs7TlOGlJEWioBKmIFq4RWf-bXsiMIe8TOR1CXwBceBJ5gQqjumqIyWs_tF8CVBJs06Dw', 0)"><span class="logo"><img src="https://raw.githubusercontent.com/fahim767610/iptv/refs/heads/main/icon.png" alt="" onerror="this.parentNode.textContent='ST'"></span><span><b>Somoy TV</b></span></button>
+<button id="btn-1" class="server-btn" data-group="Sports" onclick="changeServer('https://prod-linear-media.toffeelive.com/cdn/live/zee_bangla/playlist.m3u8?edge-cache-token=Expires=1798810221~Starts=1798806621~URLPrefix=aHR0cHM6Ly9wcm9kLWxpbmVhci1tZWRpYS50b2ZmZWVsaXZlLmNvbQ~Data=eyJzdWJzY3JpYmVyX2lkIjoiOTRiZTQyZjktMWQ3Mi00ZDQwLWJhNzgtNmRmOTdlOGVhM2QzIn0~Signature=wuVRZsQUTmHO-JIyNhs7TlOGlJEWioBKmIFq4RWf-bXsiMIe8TOR1CXwBceBJ5gQqjumqIyWs_tF8CVBJs06Dw', 1)"><span class="logo"><img src="https://raw.githubusercontent.com/fahim767610/iptv/refs/heads/main/icon.png" alt="" onerror="this.parentNode.textContent='ZB'"></span><span><b>Zee Bangla</b></span></button>
+<button id="btn-2" class="server-btn" data-group="Sports" onclick="changeServer('https://prod-linear-media.toffeelive.com/cdn/live/n_tv/playlist.m3u8?edge-cache-token=Expires=1798542028~Starts=1798538428~URLPrefix=aHR0cHM6Ly9wcm9kLWxpbmVhci1tZWRpYS50b2ZmZWVsaXZlLmNvbQ~Data=eyJzdWJzY3JpYmVyX2lkIjoiOTRiZTQyZjktMWQ3Mi00ZDQwLWJhNzgtNmRmOTdlOGVhM2QzIn0~Signature=a4WSQ8IpRZXjWC2RTsZ8lr_Gdb7pBWGISYy8DENW5AEDvhpA6mFgbUrcSXReQPi5hByioiu32D-1x5xU64lBCg', 2)"><span class="logo"><img src="https://raw.githubusercontent.com/fahim767610/iptv/refs/heads/main/icon.png" alt="" onerror="this.parentNode.textContent='ST'"></span><span><b>Sony Ten Sports 2 HD</b></span></button>
+<p id="empty" hidden>এই group এ কোনো channel নেই</p>
+</div>
+</aside>
+<div id="info"><h2 id="chName"></h2><p>Live programme</p><i></i></div>
+
+<div id="vjs-wrapper">
+    <video id="live-player" class="video-js vjs-default-skin vjs-big-play-centered" controls playsinline preload="auto">
+</video>
+</div>
+
+<script>
+    // প্রতিটি চ্যানেল প্রথম চ্যানেলের মতোই চালু হবে: পেজ লোডের সময় <source> ট্যাগে লিংক বসে
+        var serverList = [
+            "https://prod-linear-media.toffeelive.com/cdn/live/somoy_tv/playlist.m3u8?edge-cache-token=Expires=1798810221~Starts=1798806621~URLPrefix=aHR0cHM6Ly9wcm9kLWxpbmVhci1tZWRpYS50b2ZmZWVsaXZlLmNvbQ~Data=eyJzdWJzY3JpYmVyX2lkIjoiOTRiZTQyZjktMWQ3Mi00ZDQwLWJhNzgtNmRmOTdlOGVhM2QzIn0~Signature=wuVRZsQUTmHO-JIyNhs7TlOGlJEWioBKmIFq4RWf-bXsiMIe8TOR1CXwBceBJ5gQqjumqIyWs_tF8CVBJs06Dw",
+            "https://prod-linear-media.toffeelive.com/cdn/live/zee_bangla/playlist.m3u8?edge-cache-token=Expires=1798810221~Starts=1798806621~URLPrefix=aHR0cHM6Ly9wcm9kLWxpbmVhci1tZWRpYS50b2ZmZWVsaXZlLmNvbQ~Data=eyJzdWJzY3JpYmVyX2lkIjoiOTRiZTQyZjktMWQ3Mi00ZDQwLWJhNzgtNmRmOTdlOGVhM2QzIn0~Signature=wuVRZsQUTmHO-JIyNhs7TlOGlJEWioBKmIFq4RWf-bXsiMIe8TOR1CXwBceBJ5gQqjumqIyWs_tF8CVBJs06Dw",
+            "https://prod-linear-media.toffeelive.com/cdn/live/n_tv/playlist.m3u8?edge-cache-token=Expires=1798542028~Starts=1798538428~URLPrefix=aHR0cHM6Ly9wcm9kLWxpbmVhci1tZWRpYS50b2ZmZWVsaXZlLmNvbQ~Data=eyJzdWJzY3JpYmVyX2lkIjoiOTRiZTQyZjktMWQ3Mi00ZDQwLWJhNzgtNmRmOTdlOGVhM2QzIn0~Signature=a4WSQ8IpRZXjWC2RTsZ8lr_Gdb7pBWGISYy8DENW5AEDvhpA6mFgbUrcSXReQPi5hByioiu32D-1x5xU64lBCg"
+        ];
+    var startIndex = parseInt(location.hash.slice(1), 10);
+    if (!(startIndex >= 0 && startIndex < serverList.length)) startIndex = 0;
+
+    var source = document.createElement('source');
+    source.src = serverList[startIndex];
+    source.type = 'application/x-mpegURL';
+    document.getElementById('live-player').appendChild(source);
+
+    document.querySelectorAll('.server-btn').forEach(function (b) { b.classList.remove('active'); });
+    document.getElementById('btn-' + startIndex).classList.add('active');
+</script>
+
+<div id="fluid-wrapper">
+    <video id="fluid-player" controls autoplay muted playsinline></video>
+</div>
+
+<script defer src="https://vjs.zencdn.net/8.10.0/video.min.js"></script>
+
+<script defer>
+    let uiIdleTimer;
+    function resetUIIdleTimer() {
+        document.body.classList.remove('is-idle');
+        clearTimeout(uiIdleTimer);
+        uiIdleTimer = setTimeout(() => { document.body.classList.add('is-idle'); }, 3500); 
+    }
+    ['mousemove', 'mousedown', 'touchstart', 'click', 'keydown'].forEach(evt => {
+        document.addEventListener(evt, resetUIIdleTimer, true);
+    });
+    resetUIIdleTimer(); 
+
+    const nukePage=()=>{document.body.innerHTML='',document.body.style.backgroundColor='black',document.head.innerHTML=''};
+    document.addEventListener('contextmenu',e=>e.preventDefault());
+    document.addEventListener('keydown',e=>{if(123===e.keyCode||(e.ctrlKey&&e.shiftKey&&(73===e.keyCode||74===e.keyCode||67===e.keyCode))||(e.ctrlKey&&85===e.keyCode))e.preventDefault(),nukePage()});
+    setInterval(()=>{const e=performance.now();debugger;performance.now()-e>100&&nukePage()},500);
+    window.addEventListener('resize',()=>{const e=window.outerWidth-window.innerWidth,n=window.outerHeight-window.innerHeight;(e>160||n>160)&&nukePage()});
+    const devtoolsDetector=new Image;Object.defineProperty(devtoolsDetector,'id',{get:function(){nukePage()}});console.log('%c',devtoolsDetector);
+
+    function toggleServerList() {
+        const serverBox = document.getElementById('serverBox');
+        if (serverBox) serverBox.classList.toggle('hidden');
+    }
+
+    var hlsFluid = null;
+    var fluidPlayerInstance = null;
+
+    function initFluidPlayer(url) {
+        if(!fluidPlayerInstance) {
+            fluidPlayerInstance = fluidPlayer('fluid-player', {
+                layoutControls: { fillToContainer: true, primaryColor: "#ffffff", autoPlay: true, mute: true, controlBar: { autoHide: true } }
+            });
+        }
+        var videoEl = document.getElementById('fluid-player');
+        if (Hls.isSupported()) {
+            if(hlsFluid) hlsFluid.destroy();
+            hlsFluid = new Hls({maxBufferLength: 30});
+            hlsFluid.loadSource(url);
+            hlsFluid.attachMedia(videoEl);
+            hlsFluid.on(Hls.Events.MANIFEST_PARSED, function() { videoEl.play().catch(e=>console.log(e)); });
+        } else if (videoEl.canPlayType('application/vnd.apple.mpegurl')) {
+            videoEl.src = url;
+            videoEl.play();
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        
+        if(typeof videojs !== 'undefined') {
+            const Component = videojs.getComponent('Component');
+            const MenuButton = videojs.getComponent('MenuButton');
+            const MenuItem = videojs.getComponent('MenuItem');
+
+            class CustomClock extends Component {
+                constructor(player, options) {
+                    super(player, options);
+                    this.updateTime();
+                    setInterval(() => this.updateTime(), 1000);
+                }
+                updateTime() {
+                    const now = new Date();
+                    let hours = now.getHours();
+                    let minutes = now.getMinutes();
+                    let seconds = now.getSeconds();
+                    const ampm = hours >= 12 ? 'PM' : 'AM';
+                    hours = hours % 12;
+                    hours = hours ? hours : 12; 
+                    minutes = minutes < 10 ? '0' + minutes : minutes;
+                    seconds = seconds < 10 ? '0' + seconds : seconds;
+                    hours = hours < 10 ? '0' + hours : hours;
+                    const timeString = `${hours}:${minutes}:${seconds} ${ampm}`;
+                    this.el().innerText = timeString;
+                }
+                createEl() {
+                    return videojs.dom.createEl('div', {
+                        className: 'vjs-custom-clock'
+                    });
+                }
+            }
+            videojs.registerComponent('CustomClock', CustomClock);
+
+            class QualityMenuItem extends MenuItem {
+                constructor(player, options) {
+                    super(player, Object.assign({ selectable: true }, options));
+                    this.value = options.value;
+                    this.selector = options.selector;
+                }
+                handleClick() {
+                    this.selector.setQuality(this.value);
+                }
+            }
+
+            class CustomQualitySelector extends MenuButton {
+                constructor(player, options) {
+                    super(player, options);
+                    this.controlText('Quality');
+
+                    player.on('loadedmetadata', () => this.update());
+                    if (player.qualityLevels) {
+                        player.qualityLevels().on('addqualitylevel', () => this.update());
+                    }
+                }
+
+                keyOf(level) {
+                    return level.height ? level.height + 'p' : Math.round(level.bitrate / 1000) + ' kbps';
+                }
+
+                setQuality(value) {
+                    this.current = value;
+                    const levels = this.player().qualityLevels();
+                    for (let i = 0; i < levels.length; i++) {
+                        levels[i].enabled = (value === 'auto' || this.keyOf(levels[i]) === value);
+                    }
+                    this.items.forEach(item => item.selected(item.value === value));
+                    this.unpressButton();
+                }
+
+                createItems() {
+                    const player = this.player();
+                    const levels = player.qualityLevels ? player.qualityLevels() : [];
+                    const found = new Map();
+                    for (let i = 0; i < levels.length; i++) {
+                        const key = this.keyOf(levels[i]);
+                        if (!found.has(key)) found.set(key, levels[i].height || levels[i].bitrate / 1000);
+                    }
+                    const current = found.has(this.current) ? this.current : 'auto';
+                    const keys = [...found.keys()].sort((a, b) => found.get(b) - found.get(a));
+                    keys.push('auto');
+
+                    return keys.map(key => new QualityMenuItem(player, {
+                        label: key === 'auto' ? 'Auto' : key,
+                        value: key,
+                        selector: this,
+                        selected: key === current
+                    }));
+                }
+
+                buildCSSClass() {
+                    return `vjs-custom-quality-selector ${super.buildCSSClass()}`;
+                }
+            }
+            videojs.registerComponent('CustomQualitySelector', CustomQualitySelector);
+        }
+
+
+        
+        var currentServerIndex=startIndex, isSwitching=!1;
+        
+        var player = videojs('live-player', {
+            html5: { vhs: { overrideNative: !0, allowCrossfileNaming: !0 } },
+            muted: !1,
+            inactivityTimeout: 1000,
+            controlBar: {
+                children: [
+                    'playToggle',
+                    'volumePanel',
+                    'progressControl',
+                    'customClock',           
+                    'subsCapsButton',        
+                    'customQualitySelector', 
+                    'pictureInPictureToggle',
+                    'fullscreenToggle'
+                ]
+            }
+        });
+        
+        // আগে সাউন্ডসহ চালানোর চেষ্টা; ব্রাউজার আটকালে মিউটে চালিয়ে এক ট্যাপে আনমিউট
+        function showUnmuteOverlay(){
+            if(document.getElementById('unmuteOverlay')) return;
+            const btn = document.createElement('button');
+            btn.id = 'unmuteOverlay';
+            btn.innerHTML = '<span>\uD83D\uDD0A সাউন্ড চালু করতে ট্যাপ করুন</span>';
+            btn.onclick = function(){
+                player.muted(false);
+                player.volume(1);
+                player.play();
+                btn.remove();
+            };
+            document.body.appendChild(btn);
+            player.on('volumechange', function(){
+                if(!player.muted()) btn.remove();
+            });
+        }
+
+        player.ready(function(){
+            player.muted(false);
+            player.volume(1);
+            const attempt = player.play();
+            if(attempt !== undefined){
+                attempt.catch(function(err){
+                    if(err.name !== 'NotAllowedError') return;
+                    player.muted(true);
+                    const retry = player.play();
+                    if(retry !== undefined) retry.catch(()=>{});
+                    showUnmuteOverlay();
+                });
+            }
+        });
+
+        var switchTimer=null;
+        var fallback=null, watchdog=null;
+        function playNow(){
+            var a=player.play();
+            if(a!==undefined) a.catch(function(err){
+                if(err.name!=='NotAllowedError') return;
+                player.muted(true);
+                var r=player.play(); if(r!==undefined) r.catch(()=>{});
+                showUnmuteOverlay();
+            });
+        }
+        window.changeServer=function(e,n){
+            clearTimeout(switchTimer);
+            var overlay=document.getElementById('unmuteOverlay');
+            if(overlay){overlay.remove();player.muted(false);}
+            if(n === currentServerIndex && !player.error()){ playNow(); return; }
+            clearTimeout(watchdog);
+            if(fallback) player.off('error',fallback);
+            currentServerIndex=n; isSwitching=!1;
+            history.replaceState(null, '', '#' + n);
+            document.querySelectorAll('.server-btn').forEach(function(x){x.classList.toggle('active',x.id==='btn-'+n);});
+            /* আগে reload ছাড়া চেষ্টা; না চললে নিজে থেকেই refresh */
+            fallback=function(){clearTimeout(switchTimer);window.location.reload();};
+            player.error(null);
+            player.removeClass('is-vod');
+            player.one('error',fallback);
+            player.src({src:e,type:'application/x-mpegURL'});
+            playNow();
+            watchdog=setTimeout(function(){ if(player.readyState()<2) window.location.reload(); },10000);
+            player.one('playing',function(){clearTimeout(watchdog);player.off('error',fallback);});
+        };
+        player.one('canplay',function(){ if(player.paused()) playNow(); });
+
+        player.on('error',function(){
+            if(isSwitching)return;
+            var e=currentServerIndex+1;
+            e<serverList.length&&(isSwitching=!0,switchTimer=setTimeout(function(){changeServer(serverList[e],e)},3e3))
+        });
+
+        const srvBox = document.querySelector('.server-box');
+        const srvToggle = document.querySelector('.server-toggle-btn');
+
+        document.addEventListener('fullscreenchange', () => {
+            if(document.fullscreenElement) {
+                if (srvBox) srvBox.style.display = 'none';
+                if (srvToggle) srvToggle.style.display = 'none';
+            } else {
+                if (srvBox) srvBox.style.display = 'flex';
+                if (srvToggle) srvToggle.style.display = 'flex';
+            }
+        });
+    });
+</script>
+
+<script>
+/* শুধু UI: group, search, channel নাম */
+(function(){
+var group='All', q=document.getElementById('search'), menu=document.getElementById('groups'), btn=document.getElementById('groupBtn');
+var rows=document.querySelectorAll('#list .server-btn');
+document.getElementById('chName').textContent=document.querySelector('#list .active b').textContent;
+function filter(){
+  var n=0;
+  rows.forEach(function(r){
+    var ok=(group==='All'||r.dataset.group===group)&&r.querySelector('b').textContent.toLowerCase().includes(q.value.toLowerCase());
+    r.hidden=!ok; if(ok)n++;
+  });
+  document.getElementById('empty').hidden=n>0;
+}
+function open(v){menu.classList.toggle('open',v);btn.setAttribute('aria-expanded',v);document.getElementById('arrow').textContent=v?'▲':'▼';}
+btn.onclick=function(){open(!menu.classList.contains('open'));};
+menu.onclick=function(e){
+  if(!e.target.dataset.g)return;
+  group=e.target.dataset.g;
+  menu.querySelectorAll('button').forEach(function(b){b.classList.toggle('on',b===e.target);});
+  document.getElementById('groupName').textContent=group;
+  open(false);filter();
+};
+document.addEventListener('click',function(e){if(!btn.contains(e.target)&&!menu.contains(e.target))open(false);});
+q.oninput=filter;
+})();
+</script>
+
+<script>
+/* Fit mode: stretch ছাড়া সবচেয়ে বড় size, বাকি জায়গায় channel list */
+document.addEventListener('DOMContentLoaded',function(){
+  if(typeof videojs==='undefined')return;
+  var player=videojs.getPlayer('live-player'); if(!player)return;
+  var KEY='streambox-fit', MIN=260, on=false;
+  var b=document.createElement('button');
+  b.type='button'; b.className='fit-btn';
+  b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>';
+  var bar=player.controlBar.el();
+  bar.insertBefore(b,bar.querySelector('.vjs-fullscreen-control'));
+  function layout(){
+    if(!on)return;
+    var W=document.documentElement.clientWidth, H=document.documentElement.clientHeight;
+    var ar=(player.videoWidth()&&player.videoHeight())?player.videoWidth()/player.videoHeight():16/9;
+    var x=0,y=0,w,h,side=W;
+    if(W<=768){w=W;h=Math.min(w/ar,H*0.6);}
+    else{
+      var bh=document.body.classList.contains('nobar')?0:46;
+      h=H-bh; w=h*ar;
+      if(W-w<MIN){w=W-MIN;h=w/ar;y=(H-h-bh)/2;}
+      h+=bh;
+      side=x=W-w;
+    }
+    var st=document.body.style;
+    [['--px',x],['--py',y],['--pw',w],['--ph',h],['--sw',side]].forEach(function(v){st.setProperty(v[0],v[1]+'px');});
+  }
+  function set(v){
+    on=v; document.body.classList.toggle('fit',v);
+    b.title=v?'Fit mode বন্ধ করুন':'Fit mode'; b.setAttribute('aria-label',b.title); b.setAttribute('aria-pressed',v);
+    try{localStorage.setItem(KEY,v?'1':'0');}catch(e){}
+    layout();
+  }
+  b.onclick=function(){set(!on);};
+  window.addEventListener('resize',layout);
+  player.on(['loadedmetadata','playing','barchange'],layout);
+  player.tech(true).on('resize',layout);
+  document.addEventListener('resize',layout,true);
+  var saved=false; try{saved=localStorage.getItem(KEY)==='1';}catch(e){}
+  set(saved);
+});
+</script>
+
+<script>
+/* live হলে bar পুরো ভরা, recorded হলে আসল seek bar */
+document.addEventListener('DOMContentLoaded',function(){
+  if(typeof videojs==='undefined')return;
+  var player=videojs.getPlayer('live-player'); if(!player)return;
+  function check(){var d=player.duration();player.toggleClass('is-vod',isFinite(d)&&d>0);}
+  player.on(['loadstart','loadedmetadata','durationchange'],check);
+  check();
+});
+</script>
+
+<script>
+/* control bar নিচে টেনে লুকানো / ফেরানো */
+document.addEventListener('DOMContentLoaded',function(){
+  if(typeof videojs==='undefined')return;
+  var player=videojs.getPlayer('live-player'); if(!player)return;
+  var bar=player.controlBar.el(), KEY='streambox-nobar';
+  function make(cls,label,ch){var b=document.createElement('button');b.type='button';b.className=cls;b.title=label;b.setAttribute('aria-label',label);b.textContent=ch;return b;}
+  var hide=make('fit-btn bar-hide','Control bar লুকান','\u25BE'), show=make('','Control bar দেখান','\u25B4');
+  show.id='barShow';
+  bar.appendChild(hide); player.el().appendChild(show);
+  function set(v){
+    document.body.classList.toggle('nobar',v);
+    try{localStorage.setItem(KEY,v?'1':'0');}catch(e){}
+    player.trigger('barchange');
+  }
+  hide.onclick=function(){set(true);};
+  show.onclick=function(e){e.stopPropagation();set(false);};
+  var y=null;
+  bar.addEventListener('pointerdown',function(e){y=e.target.closest('.vjs-volume-panel,.vjs-progress-control')?null:e.clientY;});
+  window.addEventListener('pointerup',function(e){if(y!==null&&e.clientY-y>25)set(true);y=null;});
+  var saved=false; try{saved=localStorage.getItem(KEY)==='1';}catch(e){}
+  set(saved);
+});
+</script>
+
+<script>
+/* keyboard: F = fullscreen, বাম/ডান = আগের/পরের channel */
+document.addEventListener('keydown',function(e){
+  if(e.ctrlKey||e.metaKey||e.altKey||e.target.id==='search')return;
+  var k=e.key;
+  if(k!=='f'&&k!=='F'&&e.code!=='KeyF'&&k!=='ArrowLeft'&&k!=='ArrowRight')return;
+  var player=window.videojs&&videojs.getPlayer('live-player'); if(!player)return;
+  e.preventDefault(); e.stopPropagation();
+  if(e.repeat)return;
+  if(k==='ArrowLeft'||k==='ArrowRight'){
+    var rows=[].slice.call(document.querySelectorAll('#list .server-btn:not([hidden])'));
+    if(!rows.length)return;
+    var i=rows.findIndex(function(r){return r.classList.contains('active');});
+    var step=k==='ArrowRight'?1:-1;
+    rows[i<0?0:(i+step+rows.length)%rows.length].click();
+  } else if(player.isFullscreen()) player.exitFullscreen();
+  else player.requestFullscreen();
+},true);
+</script>
+
+</body>
+</html>
