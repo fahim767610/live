@@ -1,0 +1,127 @@
+name: Auto Update IPTV Playlist
+
+on:
+  schedule:
+    # প্রতি ৩০ মিনিট পর পর চেক করবে (প্রতি ১ ঘণ্টা করতে চাইলে '0 * * * *' দিন)
+    - cron: '*/30 * * * *'
+  workflow_dispatch: # Actions ট্যাব থেকে ম্যানুয়ালি রান করার জন্য
+
+permissions:
+  contents: write
+
+jobs:
+  update-playlist:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Fetch M3U and Update index.html
+        run: |
+          python3 - << 'EOF'
+          import urllib.request
+          import re
+          import json
+          import html
+          import sys
+
+          M3U_URL = "https://raw.githubusercontent.com/srhady/toffee-bd/refs/heads/main/toffee_playlist.m3u"
+          HTML_FILE = "index.html"
+
+          # ১. M3U প্লেলিস্ট ডাউনলোড করা
+          req = urllib.request.Request(M3U_URL, headers={'User-Agent': 'Mozilla/5.0'})
+          with urllib.request.urlopen(req, timeout=30) as response:
+              m3u_content = response.read().decode('utf-8', errors='ignore')
+
+          # ২. টাইটেল এবং স্ট্রিম লিংক পার্স করা
+          channels = []
+          lines = [line.strip() for line in m3u_content.splitlines() if line.strip()]
+
+          i = 0
+          while i < len(lines):
+              if lines[i].startswith('#EXTINF:'):
+                  extinf = lines[i]
+                  title = extinf.rsplit(',', 1)[-1].strip() if ',' in extinf else ''
+                  if not title:
+                      m = re.search(r'tvg-name="([^"]+)"', extinf)
+                      title = m.group(1).strip() if m else f"Channel {len(channels) + 1}"
+
+                  # #EXTINF এর পরের প্রথম আসল স্ট্রিম লিংক খোঁজা (#EXTVLCOPT বা অন্যান্য ট্যাগ বাদ দিয়ে)
+                  j = i + 1
+                  while j < len(lines) and lines[j].startswith('#'):
+                      j += 1
+
+                  if j < len(lines) and lines[j].startswith(('http://', 'https://')):
+                      channels.append((title, lines[j]))
+                      i = j
+              i += 1
+
+          if not channels:
+              print("No channels found in M3U playlist. Aborting update.")
+              sys.exit(1)
+
+          print(f"Found {len(channels)} channels.")
+
+          # ৩. নতুন বাটন HTML এবং JS serverList তৈরি করা
+          buttons_html = []
+          urls = []
+
+          for idx, (title, url) in enumerate(channels):
+              active_cls = "active" if idx == 0 else ""
+              badge_cls = "badge-4k" if "4k" in title.lower() else "badge-hd"
+              safe_url = url.replace("\\", "\\\\").replace("'", "\\'").replace('"', "&quot;")
+              safe_title = html.escape(title)
+
+              btn = f'    <button id="btn-{idx}" class="server-btn {badge_cls} {active_cls}" onclick="changeServer(\'{safe_url}\', {idx})">{safe_title}</button>'
+              buttons_html.append(btn)
+              urls.append(url)
+
+          new_server_box = '<div class="server-box" id="serverBox">\n' + '\n'.join(buttons_html) + '\n</div>'
+
+          js_urls = ',\n            '.join(json.dumps(u) for u in urls)
+          new_server_list = f'var serverList = [\n            {js_urls}\n        ];'
+
+          # ৪. index.html আপডেট করা
+          with open(HTML_FILE, 'r', encoding='utf-8') as f:
+              content = f.read()
+
+          updated_content, count1 = re.subn(
+              r'<div class="server-box" id="serverBox">[\s\S]*?</div>',
+              lambda _: new_server_box,
+              content,
+              count=1
+          )
+          updated_content, count2 = re.subn(
+              r'var\s+serverList\s*=\s*\[[\s\S]*?\];',
+              lambda _: new_server_list,
+              updated_content,
+              count=1
+          )
+
+          if count1 == 0 or count2 == 0:
+              print(f"Error: Target blocks not found in {HTML_FILE} (serverBox={count1}, serverList={count2})")
+              sys.exit(1)
+
+          with open(HTML_FILE, 'w', encoding='utf-8') as f:
+              f.write(updated_content)
+
+          print(f"Successfully updated {HTML_FILE}.")
+          EOF
+
+      - name: Commit and Push if changed
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          if ! git diff --quiet index.html; then
+            git add index.html
+            git commit -m "Auto update playlist channels"
+            git push
+          else
+            echo "No changes detected in playlist."
+          fi
