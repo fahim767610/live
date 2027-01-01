@@ -2,9 +2,8 @@ name: Auto Update IPTV Playlist
 
 on:
   schedule:
-    # প্রতি ৩০ মিনিট পর পর চেক করবে (প্রতি ১ ঘণ্টা করতে চাইলে '0 * * * *' দিন)
     - cron: '*/30 * * * *'
-  workflow_dispatch: # Actions ট্যাব থেকে ম্যানুয়ালি রান করার জন্য
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -34,12 +33,30 @@ jobs:
           M3U_URL = "https://raw.githubusercontent.com/srhady/toffee-bd/refs/heads/main/toffee_playlist.m3u"
           HTML_FILE = "index.html"
 
+          # আপনার নির্ধারিত গ্রুপ অর্ডার (ছোট-বড় হাতের অক্ষর কোনো সমস্যা করবে না)
+          GROUP_ORDER = [
+              "live action",
+              "action",
+              "sports",
+              "teen",
+              "movies",
+              "drama",
+              "family",
+              "comedy",
+              "musical",
+              "documentary",
+              "adventure",
+              "science fiction",
+              "fantasy",
+          ]
+          group_rank = {name.lower(): idx for idx, name in enumerate(GROUP_ORDER)}
+
           # ১. M3U প্লেলিস্ট ডাউনলোড করা
           req = urllib.request.Request(M3U_URL, headers={'User-Agent': 'Mozilla/5.0'})
           with urllib.request.urlopen(req, timeout=30) as response:
               m3u_content = response.read().decode('utf-8', errors='ignore')
 
-          # ২. টাইটেল এবং স্ট্রিম লিংক পার্স করা
+          # ২. টাইটেল, গ্রুপ এবং স্ট্রিম লিংক পার্স করা
           channels = []
           lines = [line.strip() for line in m3u_content.splitlines() if line.strip()]
 
@@ -52,13 +69,17 @@ jobs:
                       m = re.search(r'tvg-name="([^"]+)"', extinf)
                       title = m.group(1).strip() if m else f"Channel {len(channels) + 1}"
 
-                  # #EXTINF এর পরের প্রথম আসল স্ট্রিম লিংক খোঁজা (#EXTVLCOPT বা অন্যান্য ট্যাগ বাদ দিয়ে)
+                  # group-title বের করা
+                  g_match = re.search(r'group-title="([^"]*)"', extinf, re.IGNORECASE)
+                  group = g_match.group(1).strip().lower() if g_match else ""
+
+                  # #EXTINF এর পরের প্রথম আসল স্ট্রিম লিংক খোঁজা
                   j = i + 1
                   while j < len(lines) and lines[j].startswith('#'):
                       j += 1
 
                   if j < len(lines) and lines[j].startswith(('http://', 'https://')):
-                      channels.append((title, lines[j]))
+                      channels.append((title, lines[j], group))
                       i = j
               i += 1
 
@@ -66,13 +87,15 @@ jobs:
               print("No channels found in M3U playlist. Aborting update.")
               sys.exit(1)
 
-          print(f"Found {len(channels)} channels.")
+          # ৩. গ্রুপ অর্ডার অনুযায়ী সর্ট করা (লিস্টের বাইরের গ্রুপ থাকলে শেষে থাকবে)
+          channels.sort(key=lambda ch: group_rank.get(ch[2], len(GROUP_ORDER)))
+          print(f"Found and sorted {len(channels)} channels.")
 
-          # ৩. নতুন বাটন HTML এবং JS serverList তৈরি করা
+          # ৪. নতুন বাটন HTML এবং JS serverList তৈরি করা
           buttons_html = []
           urls = []
 
-          for idx, (title, url) in enumerate(channels):
+          for idx, (title, url, _) in enumerate(channels):
               active_cls = "active" if idx == 0 else ""
               badge_cls = "badge-4k" if "4k" in title.lower() else "badge-hd"
               safe_url = url.replace("\\", "\\\\").replace("'", "\\'").replace('"', "&quot;")
@@ -87,7 +110,7 @@ jobs:
           js_urls = ',\n            '.join(json.dumps(u) for u in urls)
           new_server_list = f'var serverList = [\n            {js_urls}\n        ];'
 
-          # ৪. index.html আপডেট করা
+          # ৫. index.html আপডেট করা
           with open(HTML_FILE, 'r', encoding='utf-8') as f:
               content = f.read()
 
