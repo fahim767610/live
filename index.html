@@ -921,11 +921,6 @@ document.addEventListener('DOMContentLoaded',function(){
   menu.reps=function(){return vhs()?vhsReps():list;};
   menu.createItems=function(){
     var out=items();
-    if(!vhs()&&blocked){
-      var MenuItem=videojs.getComponent('MenuItem'), note=new MenuItem(player,{label:'Quality list unavailable'});
-      note.handleClick=function(){};
-      out.unshift(note);
-    }
     return out;
   };
   menu.setQuality=function(v){
@@ -947,14 +942,6 @@ document.addEventListener('DOMContentLoaded',function(){
     probe.onerror=function(){end(false);};
     probe.src=target;
   };
-  /* Toffee: master পড়া না গেলে folder এর নাম থেকে link (edge token একই রাখা হয়) */
-  function toffee(url){
-    var m=url.match(/^(.*toffeelive\.com\/cdn\/live\/[^\/?]+\/)playlist\.m3u8(\?.*)?$/);
-    if(!m)return [];
-    return [[1080,'1080'],[720,'576'],[480,'320'],[360,'160']].map(function(q){
-      return {height:q[0],bandwidth:0,url:m[1]+q[1]+'/'+q[1]+'.m3u8'+(m[2]||'')};
-    });
-  }
   function toast(text){
     var d=document.createElement('div'); d.className='q-toast'; d.textContent=text;
     player.el().appendChild(d); setTimeout(function(){d.remove();},3000);
@@ -976,7 +963,7 @@ document.addEventListener('DOMContentLoaded',function(){
       menu.update();
     }).catch(function(){
       if(url!==master)return;
-      list=toffee(url); blocked=!list.length; menu.update();
+      list=[]; menu.update();
     });
   }
   player.on(['loadstart','loadedmetadata','playing'],check);
